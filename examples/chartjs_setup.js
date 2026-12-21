@@ -14,6 +14,7 @@ import { logLinePlot } from "./charts/logLinePlot.js";
 import { histogram } from "./charts/histogram.js";
 import { bug120 } from "./charts/bug_gh120.js";
 import { stackedBar } from "./charts/stackedBar.js";
+import { stackedBarPercent } from "./charts/stackedBarPercent.js";
 import { groupedScatter } from "./charts/groupedScatter.js";
 import { hypeCycle } from "./charts/hypeCycle.js";
 import { footTraffic } from "./charts/footTraffic.js";
@@ -43,6 +44,7 @@ window.addEventListener("load", () => {
         scatter,
         groupedScatter,
         stackedBar,
+        stackedBarPercent,
         hypeCycle,
         footTraffic,
         waterfall
