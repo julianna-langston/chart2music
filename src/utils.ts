@@ -6,6 +6,7 @@ import type {
 } from "./dataPoint";
 import {
     isOHLCDataPoint,
+    isWaterfallDataPoint,
     isAlternateAxisDataPoint,
     isHighLowDataPoint,
     isSimpleDataPoint,
@@ -121,6 +122,13 @@ export const calculateAxisMinimum = ({
                         point.close
                     );
                 }
+            } else if (isWaterfallDataPoint(point)) {
+                if (prop === "x") {
+                    return point.x;
+                }
+                if (prop === "y") {
+                    return Math.min(point.open, point.close);
+                }
             } else if (isHighLowDataPoint(point)) {
                 if (prop === "x") {
                     return point.x;
@@ -173,6 +181,13 @@ export const calculateAxisMaximum = ({
                         point.open,
                         point.close
                     );
+                }
+            } else if (isWaterfallDataPoint(point)) {
+                if (prop === "x") {
+                    return point.x;
+                }
+                if (prop === "y") {
+                    return Math.max(point.open, point.close);
                 }
             } else if (isHighLowDataPoint(point)) {
                 if (prop === "x") {
@@ -227,6 +242,26 @@ export const generatePointDescription = ({
             ...(typeof groupIndex === "number" && { groupIndex })
         };
     };
+
+    if (isWaterfallDataPoint(point)) {
+        if (typeof stat !== "undefined") {
+            return translationCallback(
+                "point-xy",
+                withIndices({
+                    x: xFormat(point.x),
+                    y: yFormat(point[stat as "open" | "close"])
+                })
+            );
+        }
+        return translationCallback(
+            "point-xhl",
+            withIndices({
+                x: xFormat(point.x),
+                high: yFormat(point.open),
+                low: yFormat(point.close)
+            })
+        );
+    }
 
     if (isOHLCDataPoint(point)) {
         if (typeof stat !== "undefined") {
@@ -373,11 +408,26 @@ export const calculateMetadataByGroup = (
             yValues = (row as SimpleDataPoint[]).map(({ y }) => y);
         } else if (isAlternateAxisDataPoint(row.at(0))) {
             yValues = (row as AlternateAxisDataPoint[]).map(({ y2 }) => y2);
+        } else if (isWaterfallDataPoint(row.at(0))) {
+            availableStats = ["open", "close"];
         } else if (isOHLCDataPoint(row.at(0))) {
             // Don't calculate min/max for high/low
             availableStats = ["open", "high", "low", "close"];
         } else if (isBoxDataPoint(row.at(0))) {
-            availableStats = ["high", "q3", "median", "q1", "low", "outlier"];
+            availableStats = [
+                "high",
+                "q3",
+                "median",
+                ...(row.some(
+                    (point) =>
+                        isBoxDataPoint(point) && typeof point.mean === "number"
+                )
+                    ? ["mean"]
+                    : []),
+                "q1",
+                "low",
+                "outlier"
+            ];
         } else if (isHighLowDataPoint(row.at(0))) {
             // Don't calculate min/max for high/low
             availableStats = ["high", "low"];
@@ -466,6 +516,10 @@ export const detectDataPointType = (query: unknown): detectableDataPoint => {
         return "AlternativeAxisDataPoint";
     }
 
+    if (isWaterfallDataPoint(query)) {
+        return "WaterfallDataPoint";
+    }
+
     if (isOHLCDataPoint(query)) {
         return "OHLCDataPoint";
     }
@@ -493,7 +547,7 @@ export const convertDataRow = (
             return {
                 x: index,
                 y: point
-            } as SupportedDataPointType;
+            };
         }
         return point;
     });

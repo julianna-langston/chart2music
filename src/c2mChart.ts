@@ -2,7 +2,7 @@ import { OscillatorAudioEngine } from "./audio/index";
 import type { AudioEngine } from "./audio/index";
 import { HERTZ, NOTE_LENGTH, SPEEDS } from "./constants";
 import { KeyboardEventManager, keyboardEventToString } from "./keyboardManager";
-import { ScreenReaderBridge } from "./ScreenReaderBridge";
+import { ScreenReaderBridge } from "screen-reader-bridge";
 import type {
     AxisData,
     groupedMetadata,
@@ -42,6 +42,7 @@ import {
     isBoxDataPoint,
     isHighLowDataPoint,
     isOHLCDataPoint,
+    isWaterfallDataPoint,
     isSimpleDataPoint
 } from "./dataPoint";
 import type { SupportedDataPointType, SimpleDataPoint } from "./dataPoint";
@@ -449,7 +450,7 @@ export class c2m {
                         this._visibleGroupIndex--;
                         this._playCurrent();
                     }
-                }, SPEEDS.at(this._speedRateIndex)) as NodeJS.Timeout;
+                }, SPEEDS.at(this._speedRateIndex));
                 this._playCurrent();
             },
             stop_play: () => {
@@ -895,18 +896,20 @@ export class c2m {
         }
 
         if (this._info.annotations?.length > 0) {
-            const annos = this._info.annotations.map(({ x, label }) => {
-                return {
-                    x,
-                    label,
-                    y: NaN,
-                    type: "annotation",
-                    custom: {
-                        datasetIndex: 0,
-                        index: 0
-                    }
-                } as SupportedDataPointType;
-            });
+            const annos: SimpleDataPoint[] = this._info.annotations.map(
+                ({ x, label }) => {
+                    return {
+                        x,
+                        label,
+                        y: NaN,
+                        type: "annotation",
+                        custom: {
+                            datasetIndex: 0,
+                            index: 0
+                        }
+                    };
+                }
+            );
             this._data.forEach((group, i) => {
                 annos.forEach((a) => {
                     const index = group.findIndex((g) => g.x >= a.x);
@@ -1182,6 +1185,17 @@ export class c2m {
         if (isSimpleDataPoint(newDataPoint)) {
             this._yAxis.maximum = Math.max(this._yAxis.maximum, newDataPoint.y);
             this._yAxis.minimum = Math.min(this._yAxis.minimum, newDataPoint.y);
+        } else if (isWaterfallDataPoint(newDataPoint)) {
+            this._yAxis.maximum = Math.max(
+                this._yAxis.maximum,
+                newDataPoint.open,
+                newDataPoint.close
+            );
+            this._yAxis.minimum = Math.min(
+                this._yAxis.minimum,
+                newDataPoint.open,
+                newDataPoint.close
+            );
         } else if (isOHLCDataPoint(newDataPoint)) {
             this._yAxis.maximum = Math.max(
                 this._yAxis.maximum,
@@ -1883,11 +1897,15 @@ export class c2m {
             availableStats[this._metadataByGroup[this._groupIndex].statIndex];
         const current = this._data[this._groupIndex][this._pointIndex];
         if (
-            newStat === "outlier" &&
+            ["mean", "outlier"].includes(newStat) &&
             !(
-                "outlier" in current &&
-                Array.isArray(current.outlier) &&
-                current.outlier.length > 0
+                (newStat === "mean" &&
+                    "mean" in current &&
+                    typeof current.mean === "number") ||
+                (newStat === "outlier" &&
+                    "outlier" in current &&
+                    Array.isArray(current.outlier) &&
+                    current.outlier.length > 0)
             )
         ) {
             this._metadataByGroup[this._groupIndex].statIndex--;
@@ -1911,7 +1929,7 @@ export class c2m {
                 this._outlierIndex--;
                 this._playCurrent();
             }
-        }, SPEEDS.at(this._speedRateIndex)) as NodeJS.Timeout;
+        }, SPEEDS.at(this._speedRateIndex));
         this._playCurrent();
     }
 
@@ -1936,7 +1954,7 @@ export class c2m {
                 this._pointIndex--;
                 this._playCurrent();
             }
-        }, SPEEDS.at(this._speedRateIndex)) as NodeJS.Timeout;
+        }, SPEEDS.at(this._speedRateIndex));
         this._playCurrent();
     }
 
@@ -1944,12 +1962,9 @@ export class c2m {
      * Play all outliers to the right, if there are any
      */
     private _playRightOutlier() {
-        if (
-            !(
-                isBoxDataPoint(this.currentPoint) &&
-                "outlier" in this.currentPoint
-            )
-        ) {
+        if (!(
+            isBoxDataPoint(this.currentPoint) && "outlier" in this.currentPoint
+        )) {
             return;
         }
         const max = this.currentPoint.outlier?.length - 1;
@@ -2282,7 +2297,17 @@ export class c2m {
             return;
         }
 
-        if (isOHLCDataPoint(current) || isHighLowDataPoint(current)) {
+        if (
+            isWaterfallDataPoint(current) ||
+            isOHLCDataPoint(current) ||
+            isHighLowDataPoint(current)
+        ) {
+            if (
+                availableStats[statIndex] === "mean" &&
+                (!isBoxDataPoint(current) || typeof current.mean !== "number")
+            ) {
+                statIndex = -1;
+            }
             // Only play a single note, because we've drilled into stats
             if (statIndex >= 0) {
                 const stat = availableStats[statIndex];
@@ -2314,7 +2339,10 @@ export class c2m {
                 if (
                     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
                     isUnplayable(current[stat], this._yAxis) ||
-                    stat === "outlier"
+                    stat === "outlier" ||
+                    (stat === "mean" &&
+                        (!isBoxDataPoint(current) ||
+                            typeof current.mean !== "number"))
                 ) {
                     return;
                 }
@@ -2376,6 +2404,11 @@ export class c2m {
             this._flagNewStat = false;
         }
 
+        const currentStat = availableStats[statIndex];
+        const meanIsUnavailable =
+            currentStat === "mean" &&
+            (!isBoxDataPoint(current) || typeof current.mean !== "number");
+
         const point = generatePointDescription({
             translationCallback: (code, evaluators) => {
                 return this._translator.translate(code, evaluators);
@@ -2395,7 +2428,7 @@ export class c2m {
                     ? this._y2Axis
                     : this._yAxis
             }),
-            stat: availableStats[statIndex],
+            ...(meanIsUnavailable ? {} : { stat: currentStat }),
             outlierIndex: this._outlierMode ? this._outlierIndex : null,
             announcePointLabelFirst: this._announcePointLabelFirst,
             pointIndex: this._pointIndex,
