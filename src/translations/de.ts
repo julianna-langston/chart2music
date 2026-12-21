@@ -128,9 +128,9 @@ const dictionary: translationDict = {
     "point-xohlc": "{x}, {open} - {high} - {low} - {close}",
     "point-outlier": "{x}, {y}, {index} von {count}",
     "point-xhl": "{x}, {high} - {low}",
-    "point-xhl-outlier": `{x}, {high} - {low}, mit {count, plural,
-        =0 {keinem Ausreisser}
-        one {{count} Ausreisser}
+    "point-xhl-outlier": `{x}, {high} - {low}, mit {count, plural, 
+        =0 {keinem Ausreisser} 
+        one {{count} Ausreisser} 
         other {{count} Ausreissern}
     }`,
 

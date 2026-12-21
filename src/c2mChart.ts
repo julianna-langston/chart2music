@@ -773,7 +773,7 @@ export class c2m {
     private _createFrequencyTable(
         rowFilter?: (row: SupportedDataPointType[], rowIndex: number) => boolean
     ): SimpleDataPoint[] {
-        const freqTable: Record<number, number> = {};
+        const freqTable = {};
         this._data.forEach((row, rowIndex) => {
             if (rowFilter && !rowFilter(row, rowIndex)) {
                 return;
@@ -788,11 +788,8 @@ export class c2m {
                 freqTable[cell.x] += cell.y;
             });
         });
-        return Object.entries(freqTable).map(([x, total]) => {
-            return {
-                x: Number(x),
-                y: total
-            } as SimpleDataPoint;
+        return Object.entries(freqTable).map(([x, y]) => {
+            return { x: Number(x), y } as SimpleDataPoint;
         });
     }
 
