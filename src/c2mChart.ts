@@ -244,6 +244,11 @@ export class c2m {
                 this._translator.intercepterCallback =
                     input.options.translationCallback;
             }
+
+            if (input.options.announcePointLabelFirst) {
+                this._announcePointLabelFirst =
+                    input.options.announcePointLabelFirst;
+            }
         }
 
         prepChartElement({
@@ -2425,7 +2430,9 @@ export class c2m {
             }),
             ...(meanIsUnavailable ? {} : { stat: currentStat }),
             outlierIndex: this._outlierMode ? this._outlierIndex : null,
-            announcePointLabelFirst: this._announcePointLabelFirst
+            announcePointLabelFirst: this._announcePointLabelFirst,
+            pointIndex: this._pointIndex,
+            groupIndex: this._groupIndex
         });
 
         const text = filteredJoin(
