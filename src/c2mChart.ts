@@ -22,6 +22,7 @@ import {
     calculateMetadataByGroup,
     initializeAxis,
     detectDataPointType,
+    highLowExtent,
     calculateAxisMinimum,
     calculateAxisMaximum,
     convertDataRow,
@@ -119,7 +120,7 @@ let context: null | AudioContext = null;
 
 /**
  * Validates and initializes a single chart that should be sonified
- * @param {SonifyTypes} input - data, config, and options for the chart
+ * @param input - data, config, and options for the chart
  * @returns c2mGolangReturn - A value of "err" (null if no error, or string if error) and "data" (the chart, if there was no error)
  */
 export const c2mChart = (input: SonifyTypes): c2mGolangReturn => {
@@ -1209,13 +1210,11 @@ export class c2m {
         } else if (isHighLowDataPoint(newDataPoint)) {
             this._yAxis.maximum = Math.max(
                 this._yAxis.maximum,
-                newDataPoint.high,
-                newDataPoint.low
+                highLowExtent(newDataPoint, Math.max)
             );
             this._yAxis.minimum = Math.min(
                 this._yAxis.minimum,
-                newDataPoint.high,
-                newDataPoint.low
+                highLowExtent(newDataPoint, Math.min)
             );
         }
 
@@ -2280,8 +2279,12 @@ export class c2m {
             this._outlierMode &&
             "outlier" in current
         ) {
+            const outlier = current.outlier[this._outlierIndex];
+            if (isUnplayable(outlier, this._yAxis)) {
+                return;
+            }
             const yBin = interpolateBin({
-                point: current.outlier[this._outlierIndex],
+                point: outlier,
                 min: this._yAxis.minimum,
                 max: this._yAxis.maximum,
                 bins: hertzes.length - 1,
