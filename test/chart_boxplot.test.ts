@@ -389,3 +389,46 @@ test("Large number of outliers", () => {
         audioEngine.reset();
     });
 });
+
+test.each([
+    { bounds: {}, audible: true },
+    { bounds: { minimum: 10, maximum: 50 }, audible: false }
+])("Outlier playback with y bounds $bounds", ({ bounds, audible }) => {
+    const element = document.createElement("div");
+    const cc = document.createElement("div");
+    const engine = new MockAudioEngine();
+    const box = { low: 10, q1: 20, median: 30, q3: 40, high: 50 };
+    const { err } = c2mChart({
+        type: "box",
+        element,
+        cc,
+        audioEngine: engine,
+        axes: { y: { ...bounds, format: (v) => "$" + v.toFixed(2) } },
+        data: [
+            { ...box, x: 0, outlier: [2, 95] },
+            { ...box, x: 1 }
+        ]
+    });
+    expect(err).toBeNull();
+    const press = (key: string) => {
+        engine.reset();
+        element.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        jest.advanceTimersByTime(250);
+    };
+    element.dispatchEvent(new Event("focus"));
+    press("Home");
+    for (let i = 0; i < 5; i++) press("ArrowDown");
+    press("ArrowDown");
+    expect(engine.playCount).toBe(audible ? 1 : 0);
+    if (audible) expect(engine.lastFrequency).toBeGreaterThan(0);
+    expect(cc.lastElementChild.textContent.trim()).toBe(
+        audible ? "Outlier, 0, $2.00, 1 of 2" : "Outlier, 0, too low, 1 of 2"
+    );
+    const lowPitch = engine.lastFrequency;
+    press("ArrowRight");
+    expect(engine.playCount).toBe(audible ? 1 : 0);
+    if (audible) expect(engine.lastFrequency).toBeGreaterThan(lowPitch);
+    expect(cc.lastElementChild.textContent.trim()).toBe(
+        audible ? "0, $95.00, 2 of 2" : "0, too high, 2 of 2"
+    );
+});

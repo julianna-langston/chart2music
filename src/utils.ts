@@ -1,4 +1,5 @@
 import type {
+    HighLowDataPoint,
     AlternateAxisDataPoint,
     OHLCDataPoint,
     SimpleDataPoint,
@@ -85,6 +86,19 @@ export const calcPan = (pct: number) => (isNaN(pct) ? 0 : (pct * 2 - 1) * 0.98);
 
 const isNotNull = (tmp: unknown) => tmp !== null;
 
+export const highLowExtent = (
+    point: HighLowDataPoint,
+    compare: (a: number, b: number) => number
+) => {
+    let value = compare(point.high, point.low);
+    if (isBoxDataPoint(point)) {
+        for (const outlier of point.outlier ?? []) {
+            value = compare(value, outlier);
+        }
+    }
+    return value;
+};
+
 export const calculateAxisMinimum = ({
     data,
     prop,
@@ -134,7 +148,7 @@ export const calculateAxisMinimum = ({
                     return point.x;
                 }
                 if (prop === "y") {
-                    return Math.min(point.high, point.low);
+                    return highLowExtent(point, Math.min);
                 }
             }
             return NaN;
@@ -194,7 +208,7 @@ export const calculateAxisMaximum = ({
                     return point.x;
                 }
                 if (prop === "y") {
-                    return Math.max(point.high, point.low);
+                    return highLowExtent(point, Math.max);
                 }
             }
             return NaN;
@@ -261,7 +275,7 @@ export const generatePointDescription = ({
     if (isBoxDataPoint(point) && outlierIndex !== null) {
         return translationCallback("point-outlier", {
             x: xFormat(point.x),
-            y: point.outlier.at(outlierIndex),
+            y: yFormat(point.outlier.at(outlierIndex)),
             index: outlierIndex + 1,
             count: point.outlier.length
         });
